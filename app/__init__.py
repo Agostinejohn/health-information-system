@@ -12,6 +12,7 @@ from app.routes.service_delivery import service_delivery_bp
 from app.routes.reports import reports_bp
 from app.routes.integrations import integrations_bp
 from app.routes.billing import billing_bp
+from app.openapi import register_openapi_routes
 
 
 def create_app(config=None):
@@ -39,6 +40,8 @@ def create_app(config=None):
     app.register_blueprint(reports_bp)
     app.register_blueprint(integrations_bp)
     app.register_blueprint(billing_bp)
+
+    register_openapi_routes(app)
 
     @app.get('/health/live')
     def liveness():

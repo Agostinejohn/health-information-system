@@ -14,10 +14,13 @@ class TestConfig(Config):
 def app():
     app = create_app(TestConfig)
     with app.app_context():
+        _db.session.remove()
+        _db.drop_all()
         _db.create_all()
         yield app
         _db.session.remove()
         _db.drop_all()
+        _db.engine.dispose()
 
 @pytest.fixture(scope='function')
 def client(app):
