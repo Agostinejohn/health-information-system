@@ -1,6 +1,6 @@
-# Health Information System API
+# Health Information System
 
-A modular, multi-tenant REST API for healthcare operations, built for clinics, community health programs, and service organizations. The platform supports authentication, organizations, client records, health programs, care workflows, service delivery, reporting, integrations, and subscriptions.
+A modular, multi-tenant healthcare platform for clinics, community health programs, and service organizations. The repository contains a Flask REST API and a Next.js web application supporting authentication, organizations, client records, health programs, care workflows, service delivery, reporting, integrations, subscriptions, and team management.
 
 **Production URL:** https://health-information-system-6qbudrf53q-ue.a.run.app
 
@@ -19,14 +19,31 @@ A modular, multi-tenant REST API for healthcare operations, built for clinics, c
 
 ## Architecture
 
-The application follows a layered Flask architecture:
+The repository is a monorepo containing a layered Flask backend and a Next.js frontend:
+
+```text
+health-information-system/
+├── app/                # Flask routes, services, models, schemas
+├── migrations/         # Flask-Migrate/Alembic migrations
+├── tests/              # Backend API and business-rule tests
+├── frontend/           # Next.js web application
+└── run.py              # Flask application entry point
+```
+
+Backend layers:
 
 - `app/routes/` — HTTP endpoints and request handling
 - `app/services/` — business and workflow logic
 - `app/models/` — SQLAlchemy persistence models
 - `app/schemas/` — request validation and serialization
-- `migrations/` — Flask-Migrate/Alembic database migrations
+- `migrations/` — database migrations
 - `tests/` — automated API and business-rule coverage
+
+Frontend layers:
+
+- `frontend/src/app/` — Next.js App Router pages
+- `frontend/src/components/` — shared application components
+- `frontend/src/lib/` — API and browser session helpers
 
 ## Technology Stack
 
@@ -38,12 +55,17 @@ The application follows a layered Flask architecture:
 - pytest
 - PostgreSQL in production; SQLite for local development
 - Gunicorn on deployed environments
+- Next.js 16 and React 19
+- TypeScript and Tailwind CSS
+- Lucide React icons
 
 ## Local Development
 
 ### Prerequisites
 
 - Python 3.11 or 3.12
+- Node.js 22
+- npm
 - Git
 
 ### Setup
@@ -63,6 +85,17 @@ python run.py
 ```
 
 The API starts on `http://localhost:5000`.
+
+### Frontend setup
+
+```bash
+cd frontend
+npm install
+cp .env.example .env.local
+npm run dev
+```
+
+The web application starts on `http://localhost:3000`. It proxies `/api` requests to the Flask backend running on `http://localhost:5000`.
 
 ### Example Environment Variables
 
@@ -167,11 +200,21 @@ Copy the returned `access_token` and send it with protected requests.
 
 ## Tests
 
+Backend:
+
 ```bash
 pytest -q
 ```
 
-The full suite currently contains 68 passing tests.
+Frontend:
+
+```bash
+cd frontend
+npm run lint
+npm run build
+```
+
+The backend suite currently contains 70 passing tests.
 
 ## Database Migrations
 
@@ -212,16 +255,20 @@ See `Dockerfile`, `Procfile`, and `config.py` for container and runtime configur
 - Production database: Cloud SQL PostgreSQL
 - Production secrets: Secret Manager
 - Container deployments: Artifact Registry and manual Cloud Build
-- GitHub Actions deployment automation: planned
+- GitHub Actions backend CI: enabled
+- GitHub Actions frontend lint/build CI: enabled
+- Swagger UI: `/docs`
+- OpenAPI document: `/openapi.json`
 
 ## Roadmap
 
 - Production custom domain
 - Monitoring dashboards and alert policies
 - Cloud SQL backup and restore verification
-- Automated GitHub Actions deployment
-- OpenAPI/Swagger API documentation
-- Web frontend and customer-facing interface
+- Automated GitHub Actions production deployment
+- Frontend production deployment
+- Playwright end-to-end testing
+- Billing and subscription frontend pages
 
 ## Security
 
