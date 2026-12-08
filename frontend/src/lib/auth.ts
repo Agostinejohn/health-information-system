@@ -14,10 +14,16 @@ export type RegisterResponse = AuthUser;
 const TOKEN_KEY = "his.accessToken";
 const USER_KEY = "his.user";
 const ORGANIZATION_KEY = "his.organizationId";
+const SESSION_CHANGE_EVENT = "his-session-change";
+
+function notifySessionChange() {
+  window.dispatchEvent(new Event(SESSION_CHANGE_EVENT));
+}
 
 export function saveSession(session: LoginResponse) {
   localStorage.setItem(TOKEN_KEY, session.access_token);
   localStorage.setItem(USER_KEY, JSON.stringify(session.user));
+  notifySessionChange();
 }
 
 export function getToken() {
@@ -36,6 +42,7 @@ export function getUser(): AuthUser | null {
 
 export function saveOrganizationId(id: string) {
   localStorage.setItem(ORGANIZATION_KEY, id);
+  notifySessionChange();
 }
 
 export function getOrganizationId() {
@@ -46,6 +53,7 @@ export function clearSession() {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USER_KEY);
   localStorage.removeItem(ORGANIZATION_KEY);
+  notifySessionChange();
 }
 
 export function authHeaders(extra?: HeadersInit): Headers {
@@ -60,4 +68,31 @@ export function organizationHeaders(extra?: HeadersInit): Headers {
   const organizationId = getOrganizationId();
   if (organizationId) headers.set("X-Organization-ID", organizationId);
   return headers;
+}
+
+export function subscribeToSessionChange(listener: () => void) {
+  window.addEventListener(SESSION_CHANGE_EVENT, listener);
+  window.addEventListener("storage", listener);
+  return () => {
+    window.removeEventListener(SESSION_CHANGE_EVENT, listener);
+    window.removeEventListener("storage", listener);
+  };
+}
+
+export function getOrganizationIdSnapshot() {
+  return typeof window === "undefined" ? "" : getOrganizationId() || "";
+}
+
+export function getOrganizationIdServerSnapshot() {
+  return "";
+}
+
+export function getUserNameSnapshot() {
+  return typeof window === "undefined"
+    ? "Health Worker"
+    : getUser()?.email?.split("@")[0] || "Health Worker";
+}
+
+export function getUserNameServerSnapshot() {
+  return "Health Worker";
 }

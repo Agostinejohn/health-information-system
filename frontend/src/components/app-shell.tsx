@@ -7,7 +7,13 @@ import {
   Activity, Building2, CalendarDays, ClipboardList, HeartPulse, LayoutDashboard,
   LogOut, Menu, Stethoscope, Users, X, ChartNoAxesCombined,
 } from "lucide-react";
-import { clearSession, getOrganizationId, getToken, getUser } from "@/lib/auth";
+import {
+  clearSession, getToken,
+  getOrganizationIdSnapshot, getOrganizationIdServerSnapshot,
+  getUserNameSnapshot, getUserNameServerSnapshot,
+  subscribeToSessionChange,
+} from "@/lib/auth";
+import { useSyncExternalStore } from "react";
 
 const navigation = [
   { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
@@ -24,18 +30,20 @@ export default function AppShell({ title, subtitle, children }: { title: string;
   const router = useRouter();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const [organizationId] = useState(() =>
-    typeof window === "undefined" ? "" : getOrganizationId() || "",
+  const organizationId = useSyncExternalStore(
+    subscribeToSessionChange,
+    getOrganizationIdSnapshot,
+    getOrganizationIdServerSnapshot,
   );
-  const [userName] = useState(() => {
-    if (typeof window === "undefined") return "Health Worker";
-    return getUser()?.email?.split("@")[0] || "Health Worker";
-  });
+  const userName = useSyncExternalStore(
+    subscribeToSessionChange,
+    getUserNameSnapshot,
+    getUserNameServerSnapshot,
+  );
 
   useEffect(() => {
     if (!getToken()) {
       router.replace("/login");
-      return;
     }
   }, [router]);
 
