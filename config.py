@@ -28,6 +28,9 @@ class Config:
     # PAYSTACK_SECRET_KEY is set. Use sk_test_... keys outside production.
     PAYSTACK_SECRET_KEY = os.getenv('PAYSTACK_SECRET_KEY')
     PAYSTACK_CALLBACK_URL = os.getenv('PAYSTACK_CALLBACK_URL')
+    # Only for local testing with scripts/paystack_simulator.py; production
+    # refuses to start unless this is the real Paystack API.
+    PAYSTACK_API_BASE = os.getenv('PAYSTACK_API_BASE', 'https://api.paystack.co')
     PAYSTACK_CURRENCIES = {
         code.strip().upper() for code in os.getenv('PAYSTACK_CURRENCIES', 'KES').split(',') if code.strip()
     }
@@ -52,6 +55,9 @@ class ProductionConfig(Config):
             value = getattr(self, setting, '')
             if not value or value in defaults or len(value) < 32:
                 missing.append(setting)
+
+        if getattr(self, 'PAYSTACK_API_BASE', '') != 'https://api.paystack.co':
+            missing.append('PAYSTACK_API_BASE')
 
         database_url = getattr(self, 'SQLALCHEMY_DATABASE_URI', '')
         if database_url.startswith('sqlite:'):

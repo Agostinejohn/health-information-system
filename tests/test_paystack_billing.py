@@ -214,3 +214,15 @@ def test_cli_syncs_plan_to_paystack(app, paystack_api):
     assert result.exit_code == 0, result.output
     assert calls[-1]['payload'] == {'name': 'Clinic', 'amount': 250000, 'currency': 'KES', 'interval': 'monthly'}
     assert SubscriptionPlan.query.filter_by(code='clinic').first().provider_plan_code == 'PLN_professional'
+
+
+def test_production_refuses_non_paystack_api_base(monkeypatch):
+    from config import ProductionConfig
+    monkeypatch.setattr(ProductionConfig, 'SECRET_KEY', 's' * 40)
+    monkeypatch.setattr(ProductionConfig, 'JWT_SECRET_KEY', 'j' * 40)
+    monkeypatch.setattr(ProductionConfig, 'SQLALCHEMY_DATABASE_URI', 'postgresql+psycopg2://u:p@db/his')
+    ProductionConfig.validate(ProductionConfig)  # real Paystack: accepted
+
+    monkeypatch.setattr(ProductionConfig, 'PAYSTACK_API_BASE', 'http://localhost:5099')
+    with pytest.raises(RuntimeError, match='PAYSTACK_API_BASE'):
+        ProductionConfig.validate(ProductionConfig)
