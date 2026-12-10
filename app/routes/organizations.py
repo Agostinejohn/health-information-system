@@ -47,7 +47,8 @@ def invite(user, membership, organization_id):
     except ValidationError as error:
         return jsonify({'errors': error.messages}), 400
 
-    result, error = invite_member(organization_id, user, data['email'], data['role'])
+    # Use the organization the caller was authorized for, never raw input.
+    result, error = invite_member(membership.organization_id, user, data['email'], data['role'])
     if error:
         return jsonify({'error': error}), 409
 

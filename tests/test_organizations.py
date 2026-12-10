@@ -100,3 +100,45 @@ def test_cross_tenant_client_is_not_visible(client, auth_headers, doctor_headers
     }
     response = client.get(f'/clients/{client_id}', headers=tenant2_headers)
     assert response.status_code == 404
+
+
+def _second_tenant(client, email='attacker@test.com', name='Attacker Clinic'):
+    client.post('/auth/register', json={'email': email, 'password': 'password123'})
+    token = client.post('/auth/login', json={'email': email, 'password': 'password123'}).get_json()['access_token']
+    org = client.post('/organizations', json={'name': name}, headers={'Authorization': f'Bearer {token}'}).get_json()
+    return {'Authorization': f'Bearer {token}', 'X-Organization-ID': org['id']}
+
+
+def test_cannot_invite_into_other_organization_using_own_header(client, auth_headers):
+    attacker_headers = _second_tenant(client)
+    victim_org = auth_headers['X-Organization-ID']
+
+    response = client.post(
+        f'/organizations/{victim_org}/invitations',
+        json={'email': 'attacker@test.com', 'role': 'admin'},
+        headers=attacker_headers
+    )
+    assert response.status_code == 400
+
+    response = client.post(
+        f'/organizations/{victim_org}/invitations',
+        json={'email': 'attacker@test.com', 'role': 'admin'},
+        headers={'Authorization': attacker_headers['Authorization']}
+    )
+    assert response.status_code == 403
+
+
+def test_get_organization_rejects_mismatched_header(client, auth_headers):
+    attacker_headers = _second_tenant(client)
+    response = client.get(f"/organizations/{auth_headers['X-Organization-ID']}", headers=attacker_headers)
+    assert response.status_code == 400
+
+
+def test_path_organization_works_without_header(client, auth_headers):
+    organization_id = auth_headers['X-Organization-ID']
+    response = client.get(
+        f'/organizations/{organization_id}',
+        headers={'Authorization': auth_headers['Authorization']}
+    )
+    assert response.status_code == 200
+    assert response.get_json()['id'] == organization_id
