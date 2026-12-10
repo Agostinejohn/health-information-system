@@ -10,10 +10,11 @@ import click
 from flask.cli import AppGroup
 from marshmallow import ValidationError
 from app.db import db
-from app.models.billing import Invoice
+from app.models.billing import Invoice, SubscriptionPlan
+from app.services import paystack
 from app.schemas.billing import SubscriptionPlanSchema, InvoiceStatusSchema
 from app.services.billing_service import (
-    create_plan, change_plan, change_subscription_lifecycle, update_invoice_status
+    create_plan, change_plan, change_subscription_lifecycle, update_invoice_status, sync_plan_to_paystack
 )
 from app.services.integration_service import deliver_pending_webhooks
 
@@ -30,7 +31,8 @@ webhooks_cli = AppGroup('webhooks', help='Webhook delivery.')
 @click.option('--max-users', type=int, default=None)
 @click.option('--max-clients', type=int, default=None)
 @click.option('--entitlements', default='{}', help='JSON object, e.g. \'{"reports": true}\'.')
-def create_plan_command(**options):
+@click.option('--paystack', 'sync_paystack', is_flag=True, help='Also create the plan on Paystack for card renewals.')
+def create_plan_command(sync_paystack, **options):
     """Create a global subscription plan."""
     try:
         options['entitlements'] = json.loads(options['entitlements'])
@@ -42,6 +44,32 @@ def create_plan_command(**options):
     if error:
         raise click.ClickException(error)
     click.echo(f'Created plan {plan.code} ({plan.id})')
+    if sync_paystack:
+        _sync(plan)
+
+
+def _sync(plan):
+    try:
+        code = sync_plan_to_paystack(plan)
+    except paystack.PaystackError as error:
+        raise click.ClickException(f'Paystack: {error}')
+    click.echo(f'Plan {plan.code} is linked to Paystack plan {code}')
+
+
+@billing_cli.command('sync-paystack-plan')
+@click.argument('plan_code')
+@click.option('--paystack-plan-code', default=None, help='Link an existing Paystack plan (PLN_...) instead of creating one.')
+def sync_paystack_plan_command(plan_code, paystack_plan_code):
+    """Create (or link) the Paystack plan used for automatic card renewals."""
+    plan = SubscriptionPlan.query.filter_by(code=plan_code).first()
+    if not plan:
+        raise click.ClickException('Plan not found')
+    if paystack_plan_code:
+        plan.provider_plan_code = paystack_plan_code
+        db.session.commit()
+        click.echo(f'Plan {plan.code} is linked to Paystack plan {paystack_plan_code}')
+        return
+    _sync(plan)
 
 
 @billing_cli.command('assign-plan')
