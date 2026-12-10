@@ -246,6 +246,29 @@ Setup:
    `X-Paystack-Signature` HMAC-SHA512 header; Paystack retries any non-2xx response.
 3. Create plans priced in a supported currency and link them to Paystack (commands below).
 
+**Testing payments without a Paystack account.** `scripts/paystack_simulator.py`
+stands in for the Paystack API on your machine: checkout links open a local
+payment page, and its buttons send correctly signed webhooks to the API
+(successful payment, wrong amount, or next period's automatic card renewal).
+Nothing is charged. It verifies this application's billing flow, not Paystack
+itself, so still test with a Paystack test-mode account before going live.
+
+```bash
+# Terminal 1: the simulator
+PAYSTACK_SECRET_KEY=sk_test_local python scripts/paystack_simulator.py
+
+# Terminal 2: the API, pointed at the simulator
+export FLASK_ENV=development DATABASE_URL=sqlite:///simulator.db
+export PAYSTACK_SECRET_KEY=sk_test_local PAYSTACK_API_BASE=http://localhost:5099
+flask --app run db upgrade
+flask --app run billing create-plan --code clinic --name Clinic --price 2500.00 --currency KES --entitlements '{"reports": true}' --paystack
+python run.py
+```
+
+Then register, create an organization, call `POST /billing/checkout`, and open
+the returned `authorization_url` in a browser. `PAYSTACK_API_BASE` must stay
+unset in production; the production configuration refuses any other value.
+
 Platform operators manage plans and exceptions from the command line, run
 against the production database:
 

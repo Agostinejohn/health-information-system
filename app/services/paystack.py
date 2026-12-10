@@ -36,8 +36,9 @@ def _request(method, path, payload=None):
     if not secret_key:
         raise PaystackNotConfigured('Paystack is not configured')
     data = json.dumps(payload).encode('utf-8') if payload is not None else None
+    base_url = current_app.config.get('PAYSTACK_API_BASE') or PAYSTACK_API_BASE
     request = urllib.request.Request(
-        PAYSTACK_API_BASE + path, data=data, method=method,
+        base_url.rstrip('/') + path, data=data, method=method,
         headers={'Authorization': f'Bearer {secret_key}', 'Content-Type': 'application/json'},
     )
     try:
