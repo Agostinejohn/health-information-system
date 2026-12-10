@@ -12,6 +12,8 @@ OPENAPI_SPEC = {
     'components': {
         'securitySchemes': {
             'bearerAuth': {'type': 'http', 'scheme': 'bearer', 'bearerFormat': 'JWT'},
+            'apiKeyAuth': {'type': 'apiKey', 'in': 'header', 'name': 'X-API-Key',
+                           'description': 'Integration credential; organization is taken from the key.'},
         },
         'parameters': {
             'OrganizationHeader': {
@@ -72,11 +74,14 @@ OPENAPI_SPEC = {
         '/reports/dashboard': {'get': {'tags': ['Reports'], 'summary': 'Get dashboard metrics', 'parameters': [{'$ref': '#/components/parameters/OrganizationHeader'}], 'responses': {'200': {'description': 'Dashboard metrics returned'}}}},
         '/reports/programs': {'get': {'tags': ['Reports'], 'summary': 'Get program reporting', 'parameters': [{'$ref': '#/components/parameters/OrganizationHeader'}], 'responses': {'200': {'description': 'Program report returned'}}}},
         '/reports/exports': {'post': {'tags': ['Reports'], 'summary': 'Create a report export', 'parameters': [{'$ref': '#/components/parameters/OrganizationHeader'}], 'responses': {'201': {'description': 'CSV export created'}}}},
-        '/integrations/imports/clients/preview': {'post': {'tags': ['Integrations'], 'summary': 'Preview a client import', 'parameters': [{'$ref': '#/components/parameters/OrganizationHeader'}], 'responses': {'200': {'description': 'Import preview returned'}}}},
-        '/integrations/imports/clients/commit': {'post': {'tags': ['Integrations'], 'summary': 'Commit an idempotent client import', 'parameters': [{'name': 'Idempotency-Key', 'in': 'header', 'required': True, 'schema': {'type': 'string', 'maxLength': 255}}, {'$ref': '#/components/parameters/OrganizationHeader'}], 'responses': {'201': {'description': 'Import committed'}, '409': {'description': 'Idempotency or import conflict'}}}},
+        '/integrations/imports/clients/preview': {'post': {'tags': ['Integrations'], 'security': [{'bearerAuth': []}, {'apiKeyAuth': []}], 'summary': 'Preview a client import', 'parameters': [{'$ref': '#/components/parameters/OrganizationHeader'}], 'responses': {'200': {'description': 'Import preview returned'}}}},
+        '/integrations/imports/clients/commit': {'post': {'tags': ['Integrations'], 'security': [{'bearerAuth': []}, {'apiKeyAuth': []}], 'summary': 'Commit an idempotent client import', 'parameters': [{'name': 'Idempotency-Key', 'in': 'header', 'required': True, 'schema': {'type': 'string', 'maxLength': 255}}, {'$ref': '#/components/parameters/OrganizationHeader'}], 'responses': {'201': {'description': 'Import committed'}, '409': {'description': 'Idempotency or import conflict'}}}},
         '/integrations/credentials': {'get': {'tags': ['Integrations'], 'summary': 'List integration credentials', 'parameters': [{'$ref': '#/components/parameters/OrganizationHeader'}], 'responses': {'200': {'description': 'Credentials returned'}}}, 'post': {'tags': ['Integrations'], 'summary': 'Create an integration credential', 'parameters': [{'$ref': '#/components/parameters/OrganizationHeader'}], 'responses': {'201': {'description': 'Credential created'}}}},
         '/integrations/webhooks': {'get': {'tags': ['Integrations'], 'summary': 'List webhooks', 'parameters': [{'$ref': '#/components/parameters/OrganizationHeader'}], 'responses': {'200': {'description': 'Webhooks returned'}}}, 'post': {'tags': ['Integrations'], 'summary': 'Create a webhook', 'parameters': [{'$ref': '#/components/parameters/OrganizationHeader'}], 'responses': {'201': {'description': 'Webhook created'}}}},
-        '/billing/plans': {'get': {'tags': ['Billing'], 'summary': 'List billing plans', 'parameters': [{'$ref': '#/components/parameters/OrganizationHeader'}], 'responses': {'200': {'description': 'Plans returned'}}}, 'post': {'tags': ['Billing'], 'summary': 'Create a billing plan', 'parameters': [{'$ref': '#/components/parameters/OrganizationHeader'}], 'responses': {'201': {'description': 'Plan created'}}}},
+        '/integrations/webhooks/{endpoint_id}/rotate-secret': {'post': {'tags': ['Integrations'], 'summary': 'Rotate a webhook signing secret', 'parameters': [{'name': 'endpoint_id', 'in': 'path', 'required': True, 'schema': {'type': 'string', 'format': 'uuid'}}, {'$ref': '#/components/parameters/OrganizationHeader'}], 'responses': {'200': {'description': 'New signing secret returned once'}, '404': {'description': 'Webhook endpoint not found'}}}},
+        '/billing/plans': {'get': {'tags': ['Billing'], 'summary': 'List billing plans', 'parameters': [{'$ref': '#/components/parameters/OrganizationHeader'}], 'responses': {'200': {'description': 'Plans returned'}}}},
+        '/billing/subscription/change-plan': {'post': {'tags': ['Billing'], 'summary': 'Switch to a free plan (paid plans are operator-assigned)', 'parameters': [{'$ref': '#/components/parameters/OrganizationHeader'}], 'responses': {'200': {'description': 'Plan changed'}, '402': {'description': 'Paid plan requires operator activation'}, '403': {'description': 'Subscription suspended'}}}},
+        '/billing/subscription/lifecycle': {'post': {'tags': ['Billing'], 'summary': 'Cancel, or restore a cancelled, subscription', 'parameters': [{'$ref': '#/components/parameters/OrganizationHeader'}], 'responses': {'200': {'description': 'Subscription updated'}, '409': {'description': 'Only cancelled subscriptions can be restored'}}}},
         '/billing/subscription': {'get': {'tags': ['Billing'], 'summary': 'Get active subscription', 'parameters': [{'$ref': '#/components/parameters/OrganizationHeader'}], 'responses': {'200': {'description': 'Subscription returned'}, '404': {'description': 'Subscription not found'}}}},
         '/billing/entitlements': {'get': {'tags': ['Billing'], 'summary': 'Get subscription entitlements', 'parameters': [{'$ref': '#/components/parameters/OrganizationHeader'}], 'responses': {'200': {'description': 'Entitlements returned'}, '402': {'description': 'Subscription required'}}}},
         '/billing/invoices': {'get': {'tags': ['Billing'], 'summary': 'List invoices', 'parameters': [{'$ref': '#/components/parameters/OrganizationHeader'}], 'responses': {'200': {'description': 'Invoices returned'}}}},
@@ -97,7 +102,7 @@ SWAGGER_HTML = '''<!doctype html>
   <div id="swagger-ui"></div>
   <script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
   <script>
-    SwaggerUIBundle({specUrl: '/openapi.json', dom_id: '#swagger-ui', deepLinking: true});
+    SwaggerUIBundle({url: '/openapi.json', dom_id: '#swagger-ui', deepLinking: true});
   </script>
 </body>
 </html>'''

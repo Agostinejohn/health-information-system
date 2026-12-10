@@ -22,5 +22,6 @@ class InvoiceStatusSchema(Schema):
 
 
 class SubscriptionLifecycleSchema(Schema):
-    action = fields.Str(required=True, validate=validate.OneOf(['cancel', 'restore', 'suspend']))
+    # 'suspend' is operator-only (flask billing set-status).
+    action = fields.Str(required=True, validate=validate.OneOf(['cancel', 'restore']))
     reason = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=2000))

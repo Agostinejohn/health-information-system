@@ -30,11 +30,29 @@ def ensure_subscription(organization_id, plan_code='starter'):
     return subscription
 
 
-def change_plan(organization_id, plan_code, actor_id=None):
+class BillingError(Exception):
+    def __init__(self, message, status_code):
+        super().__init__(message)
+        self.message = message
+        self.status_code = status_code
+
+
+def change_plan(organization_id, plan_code, actor_id=None, operator=False):
+    """Switch an organization's plan.
+
+    Organizations may only self-select free plans: there is no payment
+    provider, so a paid plan must be assigned by a platform operator
+    (``flask billing assign-plan``) once payment is arranged.
+    """
     plan = SubscriptionPlan.query.filter_by(code=plan_code, is_active=True).first()
     if not plan:
         return None, 'Plan not found'
     subscription = OrganizationSubscription.query.filter_by(organization_id=organization_id).first()
+    if not operator:
+        if plan.monthly_price and plan.monthly_price > 0:
+            raise BillingError('Paid plans must be activated by the platform operator', 402)
+        if subscription and subscription.status == 'suspended':
+            raise BillingError('Subscription is suspended; contact the platform operator', 403)
     if not subscription:
         subscription = OrganizationSubscription(organization_id=organization_id, plan_id=plan.id, status='trialing')
         db.session.add(subscription)
@@ -51,10 +69,23 @@ def change_plan(organization_id, plan_code, actor_id=None):
     return subscription, None
 
 
-def change_subscription_lifecycle(organization_id, action, reason=None, actor_id=None):
+TENANT_LIFECYCLE_ACTIONS = {'cancel', 'restore'}
+
+
+def change_subscription_lifecycle(organization_id, action, reason=None, actor_id=None, operator=False):
+    """Change subscription state.
+
+    Organizations may cancel, and may restore only a subscription they
+    cancelled. Suspending, and lifting a suspension, is operator-only.
+    """
     subscription = OrganizationSubscription.query.filter_by(organization_id=organization_id).first()
     if not subscription:
         return None, 'Subscription not found'
+    if not operator:
+        if action not in TENANT_LIFECYCLE_ACTIONS:
+            raise BillingError('Only the platform operator can suspend subscriptions', 403)
+        if action == 'restore' and subscription.status != 'cancelled':
+            raise BillingError('Only a cancelled subscription can be restored', 409)
     now = utc_now()
     if action == 'cancel':
         subscription.status = 'cancelled'

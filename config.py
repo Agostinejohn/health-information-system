@@ -31,6 +31,7 @@ class DevelopmentConfig(Config):
 
 class ProductionConfig(Config):
     DEBUG = False
+    WEBHOOK_REQUIRE_HTTPS = True
     def validate(self):
         insecure_values = {
             'SECRET_KEY': ('dev-secret-change-in-prod',),
