@@ -40,6 +40,10 @@ class WebhookEndpoint(db.Model):
     name = db.Column(db.String(100), nullable=False)
     url = db.Column(db.String(2048), nullable=False)
     secret_hash = db.Column(db.String(64), nullable=False)
+    # Random per-endpoint value; the signing secret is HMAC(SECRET_KEY, nonce),
+    # so it can be recomputed for signing without being stored. NULL for
+    # endpoints created before signed delivery existed: they must rotate.
+    secret_nonce = db.Column(db.String(64), nullable=True)
     status = db.Column(db.String(20), nullable=False, default='active')
     created_at = db.Column(db.DateTime, nullable=False, server_default=db.func.now())
 
@@ -56,5 +60,6 @@ class WebhookDelivery(db.Model):
     attempt_count = db.Column(db.Integer, nullable=False, default=0)
     response_status = db.Column(db.Integer, nullable=True)
     error = db.Column(db.Text, nullable=True)
+    next_attempt_at = db.Column(db.DateTime, nullable=True, index=True)
     created_at = db.Column(db.DateTime, nullable=False, server_default=db.func.now())
     delivered_at = db.Column(db.DateTime, nullable=True)

@@ -2,13 +2,14 @@ from flask import Blueprint, request, jsonify
 import hashlib
 import json
 from marshmallow import ValidationError
-from app.authorization import organization_member_required
+from app.authorization import organization_member_required, organization_member_or_api_key_required
 from app.models.integration import IntegrationCredential, WebhookEndpoint, WebhookDelivery
 from app.schemas.integration import ImportClientsSchema, CreateWebhookSchema, IntegrationCredentialSchema
 from app.services.integration_service import (
     preview_client_import, commit_client_import, create_api_credential,
     revoke_api_credential, create_webhook, enqueue_webhook,
-    get_idempotent_response, save_idempotent_response
+    get_idempotent_response, save_idempotent_response,
+    rotate_webhook_secret, validate_webhook_url, UnsafeWebhookURL
 )
 
 integrations_bp = Blueprint('integrations', __name__)
@@ -18,7 +19,7 @@ credential_schema = IntegrationCredentialSchema()
 
 
 @integrations_bp.post('/integrations/imports/clients/preview')
-@organization_member_required({'owner', 'admin', 'manager'})
+@organization_member_or_api_key_required({'owner', 'admin', 'manager'})
 def preview_client_import_route(user, membership):
     try:
         data = import_schema.load(request.get_json() or {})
@@ -28,7 +29,7 @@ def preview_client_import_route(user, membership):
 
 
 @integrations_bp.post('/integrations/imports/clients/commit')
-@organization_member_required({'owner', 'admin', 'manager'})
+@organization_member_or_api_key_required({'owner', 'admin', 'manager'})
 def commit_client_import_route(user, membership):
     try:
         data = import_schema.load(request.get_json() or {})
@@ -93,6 +94,10 @@ def create_webhook_route(user, membership):
         data = webhook_schema.load(request.get_json() or {})
     except ValidationError as error:
         return jsonify({'errors': error.messages}), 400
+    try:
+        validate_webhook_url(data['url'])
+    except UnsafeWebhookURL as error:
+        return jsonify({'errors': {'url': [str(error)]}}), 400
     webhook, secret = create_webhook(request.organization_id, data['name'], data['url'])
     return jsonify({'id': webhook.id, 'name': webhook.name, 'url': webhook.url, 'signing_secret': secret}), 201
 
@@ -102,6 +107,16 @@ def create_webhook_route(user, membership):
 def list_webhooks(user, membership):
     endpoints = WebhookEndpoint.query.filter_by(organization_id=request.organization_id).order_by(WebhookEndpoint.created_at.desc()).all()
     return jsonify([{'id': item.id, 'name': item.name, 'url': item.url, 'status': item.status} for item in endpoints]), 200
+
+
+@integrations_bp.post('/integrations/webhooks/<endpoint_id>/rotate-secret')
+@organization_member_required({'owner', 'admin'})
+def rotate_webhook_secret_route(user, membership, endpoint_id):
+    endpoint = WebhookEndpoint.query.filter_by(id=endpoint_id, organization_id=request.organization_id).first()
+    if not endpoint:
+        return jsonify({'error': 'Webhook endpoint not found'}), 404
+    secret = rotate_webhook_secret(endpoint)
+    return jsonify({'id': endpoint.id, 'signing_secret': secret}), 200
 
 
 @integrations_bp.post('/integrations/webhooks/<endpoint_id>/deliveries')
