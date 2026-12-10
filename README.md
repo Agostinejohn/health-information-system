@@ -15,7 +15,7 @@ A modular, multi-tenant healthcare platform for clinics, community health progra
 - Dashboard and program reporting with CSV exports
 - Client import (preview and idempotent commit) using a user session or an integration API key
 - Signed webhook delivery with retries
-- Billing plans, subscriptions, entitlements, invoices, and usage (operator-managed; no payment provider is integrated yet)
+- Billing plans and subscriptions paid through Paystack (card subscriptions and M-Pesa)
 - Liveness and database-readiness health checks
 
 ## Architecture
@@ -212,21 +212,47 @@ client registration) are not emitted automatically yet.
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
 | GET | `/billing/plans` | member | List available plans |
-| GET | `/billing/subscription` | member | View the organization's subscription |
+| GET | `/billing/subscription` | member | Subscription, billing period, and whether it auto-renews |
+| POST | `/billing/checkout` | owner, admin | Start a Paystack payment for a paid plan; returns `authorization_url` |
+| POST | `/billing/paystack/webhook` | Paystack only (signature) | Payment and subscription events from Paystack |
 | POST | `/billing/subscription/change-plan` | owner, admin | Switch to a **free** plan |
 | POST | `/billing/subscription/lifecycle` | owner, admin | `cancel`, or `restore` a cancelled subscription |
-| GET | `/billing/entitlements` | member | Plan entitlements (402 if cancelled or suspended) |
+| GET | `/billing/entitlements` | member | Plan entitlements (402 if cancelled, suspended, or unpaid past the grace period) |
 | GET | `/billing/invoices` | owner, admin | List invoices |
 | GET | `/billing/usage` | owner, admin, manager | Usage records |
 
-No payment provider is integrated. Plans are global, so creating plans,
-assigning paid plans, suspending or restoring suspended subscriptions, and
-changing invoice status are platform-operator actions available only from the
-command line, run against the production database:
+**Payments (Paystack).** `POST /billing/checkout` with
+`{"plan_code": "...", "channel": "card" | "mpesa"}` creates an open invoice and
+returns a Paystack `authorization_url` to send the user to. The plan is applied
+only when Paystack's signed webhook confirms a payment of the exact invoice
+amount and currency; the redirect back to `PAYSTACK_CALLBACK_URL` grants nothing
+by itself.
+
+- `card` — Paystack charges the card and then renews it automatically every
+  period. The plan needs a Paystack plan code (`--paystack` below). Cancelling
+  through `lifecycle` also disables the Paystack subscription.
+- `mpesa` — pays for one period (`BILLING_PERIOD_DAYS`, default 30). M-Pesa has
+  no reusable authorization, so the organization checks out again before the
+  period ends. Access continues for `BILLING_GRACE_DAYS` (default 3) after the
+  period ends, then entitlements return 402 until the next payment.
+
+Setup:
+
+1. Set `PAYSTACK_SECRET_KEY` (from the Paystack dashboard; `sk_test_...` for
+   testing), `PAYSTACK_CALLBACK_URL` (the frontend page users return to), and
+   optionally `PAYSTACK_CURRENCIES` (default `KES`). Store the key in Secret Manager.
+2. In the Paystack dashboard, set the webhook URL to
+   `https://<api-host>/billing/paystack/webhook`. Events are verified with the
+   `X-Paystack-Signature` HMAC-SHA512 header; Paystack retries any non-2xx response.
+3. Create plans priced in a supported currency and link them to Paystack (commands below).
+
+Platform operators manage plans and exceptions from the command line, run
+against the production database:
 
 ```bash
-flask --app run billing create-plan --code professional --name Professional --price 49.00 --entitlements '{"reports": true}'
-flask --app run billing assign-plan <organization_id> professional
+flask --app run billing create-plan --code clinic --name Clinic --price 2500.00 --currency KES --paystack
+flask --app run billing sync-paystack-plan clinic                       # link an existing plan
+flask --app run billing assign-plan <organization_id> clinic            # manual arrangement, no billing period
 flask --app run billing set-status <organization_id> suspend --reason "Payment overdue"
 flask --app run billing set-invoice-status <invoice_id> paid --provider-invoice-id <reference>
 ```

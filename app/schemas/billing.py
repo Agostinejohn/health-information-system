@@ -25,3 +25,8 @@ class SubscriptionLifecycleSchema(Schema):
     # 'suspend' is operator-only (flask billing set-status).
     action = fields.Str(required=True, validate=validate.OneOf(['cancel', 'restore']))
     reason = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=2000))
+
+
+class CheckoutSchema(Schema):
+    plan_code = fields.Str(required=True, validate=validate.Length(min=1, max=50))
+    channel = fields.Str(load_default='card', validate=validate.OneOf(['card', 'mpesa']))

@@ -24,6 +24,16 @@ class Config:
     JWT_SECRET_KEY = os.getenv('JWT_SECRET_KEY', 'jwt-secret-change-in-prod')
     JWT_ACCESS_TOKEN_EXPIRES = 3600
 
+    # Paystack (https://paystack.com/docs). Billing checkout is disabled until
+    # PAYSTACK_SECRET_KEY is set. Use sk_test_... keys outside production.
+    PAYSTACK_SECRET_KEY = os.getenv('PAYSTACK_SECRET_KEY')
+    PAYSTACK_CALLBACK_URL = os.getenv('PAYSTACK_CALLBACK_URL')
+    PAYSTACK_CURRENCIES = {
+        code.strip().upper() for code in os.getenv('PAYSTACK_CURRENCIES', 'KES').split(',') if code.strip()
+    }
+    BILLING_PERIOD_DAYS = int(os.getenv('BILLING_PERIOD_DAYS', '30'))
+    BILLING_GRACE_DAYS = int(os.getenv('BILLING_GRACE_DAYS', '3'))
+
 
 class DevelopmentConfig(Config):
     DEBUG = True
